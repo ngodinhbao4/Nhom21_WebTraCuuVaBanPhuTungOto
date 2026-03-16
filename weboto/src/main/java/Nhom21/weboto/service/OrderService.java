@@ -1,123 +1,115 @@
 package Nhom21.weboto.service;
 
+import Nhom21.weboto.dto.OrderDTO;
+import Nhom21.weboto.dto.OrderItemDTO;
+import Nhom21.weboto.dto.OrderRequest;
+import Nhom21.weboto.entity.*;
+import Nhom21.weboto.repository.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Service;
-
-import Nhom21.weboto.dto.OrderDTO;
-import Nhom21.weboto.dto.OrderItemDTO;
-import Nhom21.weboto.entity.CartItem;
-import Nhom21.weboto.entity.Order;
-import Nhom21.weboto.entity.OrderItem;
-import Nhom21.weboto.entity.OrderStatus;
-import Nhom21.weboto.entity.Part;
-import Nhom21.weboto.entity.User;
-import Nhom21.weboto.repository.CartItemRepository;
-import Nhom21.weboto.repository.OrderRepository;
-import Nhom21.weboto.repository.PartRepository;
-import jakarta.transaction.Transactional;
-
 @Service
 public class OrderService {
+
     @Autowired private OrderRepository orderRepository;
     @Autowired private CartItemRepository cartItemRepository;
-    @Autowired private PartRepository partRepository;
 
     @Transactional
-    public OrderDTO checkout(User user, String address, String paymentMethod) {
-        List<CartItem> cartItems = cartItemRepository.findByUser(user);
-        if (cartItems.isEmpty()) throw new RuntimeException("Giỏ hàng đang trống!");
+    public OrderDTO placeOrder(OrderRequest request, User user) {
+        // 1. Lấy giỏ hàng của người dùng thông qua CartItemRepository
+        List<CartItem> allCartItems = cartItemRepository.findByUser(user);
 
+        // 2. Lọc danh sách các ID được chọn từ Frontend
+        List<CartItem> selectedItems = allCartItems.stream()
+                .filter(item -> request.getCartItemIds().contains(item.getId()))
+                .collect(Collectors.toList());
+
+        if (selectedItems.isEmpty()) {
+            throw new RuntimeException("Vui lòng chọn sản phẩm để thanh toán!");
+        }
+
+        // 3. Khởi tạo đối tượng Order dựa trên Entity bạn đã gửi
         Order order = new Order();
         order.setUser(user);
-        order.setShippingAddress(address);
-        order.setPaymentMethod(paymentMethod);
+        order.setShippingAddress(request.getAddress()); // Ánh xạ vào trường shippingAddress
+        order.setPaymentMethod(request.getPaymentMethod());
         order.setStatus(OrderStatus.PENDING);
-        order.setCreatedAt(LocalDateTime.now());
 
         BigDecimal total = BigDecimal.ZERO;
         List<OrderItem> orderItems = new ArrayList<>();
 
-        for (CartItem ci : cartItems) {
-            Part part = ci.getPart();
-            
-            // 1. Kiểm tra tồn kho (stock_quantity trong SQL)
-            if (part.getStockQuantity() < ci.getQuantity()) {
-                throw new RuntimeException("Sản phẩm " + part.getName() + " không đủ hàng!");
-            }
+ for (CartItem ci : selectedItems) {
+    OrderItem oi = new OrderItem();
+    oi.setOrder(order);
+    oi.setPart(ci.getPart());
+    oi.setQuantity(ci.getQuantity());
 
-            // 2. Trừ tồn kho
-            part.setStockQuantity(part.getStockQuantity() - ci.getQuantity());
-            partRepository.save(part);
+    // SỬA LỖI TẠI ĐÂY:
+    // Vì ci.getPart().getPrice() đã là BigDecimal, bạn gán trực tiếp luôn.
+    BigDecimal unitPrice = ci.getPart().getPrice(); 
+    oi.setUnitPrice(unitPrice);
 
-            // 3. Tạo chi tiết đơn hàng
-            OrderItem oi = new OrderItem();
-            oi.setOrder(order);
-            oi.setPart(part);
-            oi.setQuantity(ci.getQuantity());
-            oi.setUnitPrice(part.getPrice()); // Lưu unit_price từ bảng parts
-            orderItems.add(oi);
+    // Tính toán: Nhân giá với số lượng
+    BigDecimal itemTotal = unitPrice.multiply(BigDecimal.valueOf(oi.getQuantity()));
+    total = total.add(itemTotal);
 
-            // 4. Cộng dồn tổng tiền
-            total = total.add(part.getPrice().multiply(BigDecimal.valueOf(ci.getQuantity())));
-        }
+    orderItems.add(oi);
+}
 
+        // Ánh xạ vào biến: private List<OrderItem> items;
+        order.setItems(orderItems); 
         order.setTotalPrice(total);
-        order.setItems(orderItems);
-        
-        Order savedOrder = orderRepository.save(order);
-        cartItemRepository.deleteAll(cartItems); // Xóa giỏ sau khi mua
 
-        return mapToDTO(savedOrder);
-    }
-    private OrderDTO mapToDTO(Order order) {
-        OrderDTO dto = new OrderDTO();
-        dto.setId(order.getId());
-        dto.setTotalPrice(order.getTotalPrice());
-        dto.setStatus(order.getStatus());
-        dto.setShippingAddress(order.getShippingAddress());
-        dto.setCreatedAt(order.getCreatedAt());
-        
-        // Chuyển đổi danh sách món đồ trong đơn hàng
-        if (order.getItems() != null) {
-            dto.setItems(order.getItems().stream()
-                    .map(this::mapToItemDTO)
-                    .collect(Collectors.toList()));
-        }
-        return dto;
+        // 4. Lưu đơn hàng và xóa các món đã chọn khỏi giỏ
+        orderRepository.save(order);
+        cartItemRepository.deleteAll(selectedItems); 
+
+        return mapToDto(order);
     }
 
-    private OrderItemDTO mapToItemDTO(OrderItem item) {
-        OrderItemDTO dto = new OrderItemDTO();
-        dto.setId(item.getId());
-        dto.setPartId(item.getPart().getId());
-        dto.setPartName(item.getPart().getName());
-        dto.setImageUrl(item.getPart().getImageUrl());
-        dto.setQuantity(item.getQuantity());
-        dto.setUnitPrice(item.getUnitPrice());
-        return dto;
-    }
+    // Phương thức bổ sung để sửa lỗi "undefined" ở Controller
+public OrderDTO getOrderById(Integer id) {
+    Order order = orderRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng ID: " + id));
+    // Khi gọi mapToDto, danh sách items sẽ được nạp và chuyển đổi
+    return mapToDto(order);
+}
 
     public List<OrderDTO> findByUser(User user) {
-    // Gọi Repository để tìm danh sách đơn hàng theo User
         return orderRepository.findByUser(user).stream()
-                .map(this::mapToDTO) // Sử dụng hàm mapping bạn đã có
-                .collect(Collectors.toList());
+                .map(this::mapToDto).collect(Collectors.toList());
     }
 
-    // Lấy chi tiết một đơn hàng theo ID
-    @Transactional
-    public OrderDTO getOrderById(Integer id) {
-        // 1. Tìm đơn hàng trong DB, nếu không thấy sẽ ném lỗi 404 thực sự
-        Order order = orderRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Không tìm thấy đơn hàng ID: " + id));
+private OrderDTO mapToDto(Order order) {
+    OrderDTO dto = new OrderDTO();
+    dto.setId(order.getId());
+    dto.setTotalPrice(order.getTotalPrice());
+    dto.setStatus(order.getStatus());
+    dto.setShippingAddress(order.getShippingAddress());
+    dto.setCreatedAt(order.getCreatedAt());
 
-        // 2. Map từ Entity sang DTO để trả về cho Frontend/Postman
-        return mapToDTO(order);
+    // KHẮC PHỤC LỖI "items": null TẠI ĐÂY
+    if (order.getItems() != null && !order.getItems().isEmpty()) {
+        List<OrderItemDTO> itemDtos = order.getItems().stream().map(item -> {
+            OrderItemDTO idto = new OrderItemDTO();
+            // Lấy tên phụ tùng từ đối tượng Part liên kết
+            idto.setPartName(item.getPart().getName()); 
+            idto.setQuantity(item.getQuantity());
+            idto.setUnitPrice(item.getUnitPrice());
+            return idto;
+        }).collect(Collectors.toList());
+        
+        dto.setItems(itemDtos); // Gán danh sách đã map vào DTO
+    } else {
+        dto.setItems(new ArrayList<>()); // Trả về mảng rỗng [] thay vì null để tránh lỗi Frontend
     }
+
+    return dto;
+}
 }
