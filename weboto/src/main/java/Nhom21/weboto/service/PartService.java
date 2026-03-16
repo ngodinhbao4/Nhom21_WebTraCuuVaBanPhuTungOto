@@ -25,11 +25,12 @@ public class PartService {
     @Autowired private CategoryRepository categoryRepository;
 
     // --- 1. Tra cứu thông minh (Dành cho User) ---
-    public List<PartDTO> searchParts(Integer modelYearId, String keyword) {
-        return partRepository.searchParts(modelYearId, keyword).stream()
-                .map(this::mapEntityToDto)
-                .collect(Collectors.toList());
-    }
+public List<PartDTO> searchParts(Integer modelYearId, String keyword, Integer categoryId) {
+    // Truyền đủ 3 tham số vào repository để sửa lỗi "not applicable for the arguments"
+    return partRepository.searchParts(modelYearId, keyword, categoryId).stream()
+            .map(this::mapEntityToDto)
+            .collect(Collectors.toList());
+}
 
     // --- 2. Thêm mới Phụ tùng (Dành cho Admin) ---
     public PartDTO save(PartDTO dto) {

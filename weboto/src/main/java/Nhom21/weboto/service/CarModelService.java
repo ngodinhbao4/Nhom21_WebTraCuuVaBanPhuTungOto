@@ -63,4 +63,20 @@ public class CarModelService {
         CarModel saved = carModelRepository.save(model);
         return new CarModelDTO(saved.getId(), saved.getModelName(), saved.getBrand().getId());
     }
+    // Trong file CarModelService.java
+public List<CarModelDTO> getAllModels() {
+    List<CarModel> models = carModelRepository.findAll();
+    return models.stream().map(m -> {
+        CarModelDTO dto = new CarModelDTO();
+        dto.setId(m.getId());
+        // SỬA: Thay m.getName() thành m.getModelName()
+        dto.setName(m.getModelName()); 
+        
+        if (m.getBrand() != null) {
+            dto.setBrandId(m.getBrand().getId());
+            // SỬA: Xóa dòng dto.setBrandName(...) vì CarModelDTO không có trường này
+        }
+        return dto;
+    }).collect(Collectors.toList());
+}
 }

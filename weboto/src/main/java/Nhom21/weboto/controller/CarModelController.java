@@ -9,19 +9,23 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/brands")
+@RequestMapping("/api/v1") // Đổi gốc RequestMapping để hỗ trợ nhiều loại đường dẫn
 public class CarModelController {
 
     @Autowired
     private CarModelService carModelService;
 
-    /**
-     * API: GET /api/v1/car-models/brand/{brandId}
-     * Chức năng: Lấy danh sách dòng xe theo hãng xe [cite: 6, 19]
-     */
-    @GetMapping("/{brandId}/models")
+    // API CŨ: Lấy theo hãng
+    @GetMapping("/brands/{brandId}/models")
     public ResponseEntity<List<CarModelDTO>> getModelsByBrand(@PathVariable Integer brandId) {
         List<CarModelDTO> models = carModelService.getModelsByBrand(brandId);
         return ResponseEntity.ok(models);
+    }
+
+    // API MỚI: Lấy TẤT CẢ dòng xe để hiển thị bảng Admin [SỬA LỖI 404]
+    @GetMapping("/models")
+    public ResponseEntity<List<CarModelDTO>> getAllModels() {
+        // Bạn cần thêm hàm getAllModels() vào CarModelService
+        return ResponseEntity.ok(carModelService.getAllModels());
     }
 }

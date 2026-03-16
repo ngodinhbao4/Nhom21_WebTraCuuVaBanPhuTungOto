@@ -9,19 +9,23 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/models")
+@RequestMapping("/api/v1")
 public class ModelYearController {
 
     @Autowired
     private ModelYearService modelYearService;
 
-    /**
-     * API: GET /api/v1/model-years/car-model/{modelId}
-     * Chức năng: Lấy danh sách năm sản xuất theo dòng xe [cite: 19]
-     */
-    @GetMapping("{modelId}/years")
+    // API CŨ: Lấy theo model
+    @GetMapping("/models/{modelId}/years")
     public ResponseEntity<List<ModelYearDTO>> getYearsByModel(@PathVariable Integer modelId) {
         List<ModelYearDTO> years = modelYearService.getYearsByModel(modelId);
         return ResponseEntity.ok(years);
+    }
+
+    // API MỚI: Lấy TẤT CẢ đời xe [SỬA LỖI 404]
+    @GetMapping("/model-years")
+    public ResponseEntity<List<ModelYearDTO>> getAllYears() {
+        // Bạn cần thêm hàm getAllYears() vào ModelYearService
+        return ResponseEntity.ok(modelYearService.getAllYears());
     }
 }

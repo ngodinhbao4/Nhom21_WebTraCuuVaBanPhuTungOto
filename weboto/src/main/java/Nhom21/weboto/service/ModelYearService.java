@@ -23,7 +23,7 @@ public class ModelYearService {
      */
     public List<ModelYearDTO> getYearsByModel(Integer modelId) {
     return modelYearRepository.findByCarModelId(modelId).stream()
-            .map(year -> new ModelYearDTO(year.getId(), year.getYearNumber(), year.getCarModel().getId())) // Dùng getter mới
+            .map(year -> new ModelYearDTO(year.getId(), year.getYearNumber(), year.getCarModel().getId(), null)) // Dùng getter mới
             .collect(Collectors.toList());
     }
 
@@ -42,12 +42,12 @@ public class ModelYearService {
         
         // 3. Lưu và trả về DTO
         ModelYear savedYear = modelYearRepository.save(modelYear);
-        return new ModelYearDTO(savedYear.getId(), savedYear.getYearNumber(), savedYear.getCarModel().getId());
+        return new ModelYearDTO(savedYear.getId(), savedYear.getYearNumber(), savedYear.getCarModel().getId(), null);
     }
 
     public List<ModelYearDTO> findAll() {
         return modelYearRepository.findAll().stream()
-                .map(year -> new ModelYearDTO(year.getId(), year.getYearNumber(), year.getCarModel().getId()))
+                .map(year -> new ModelYearDTO(year.getId(), year.getYearNumber(), year.getCarModel().getId(), null))
                 .collect(Collectors.toList());
     }
 
@@ -61,6 +61,22 @@ public class ModelYearService {
         year.setYearNumber(dto.getYearNumber());
         year.setCarModel(model);
         ModelYear saved = modelYearRepository.save(year);
-        return new ModelYearDTO(saved.getId(), saved.getYearNumber(), saved.getCarModel().getId());
+        return new ModelYearDTO(saved.getId(), saved.getYearNumber(), saved.getCarModel().getId(), null);
     }
+    // Trong file ModelYearService.java
+public List<ModelYearDTO> getAllYears() {
+    List<ModelYear> years = modelYearRepository.findAll();
+    return years.stream().map(y -> {
+        ModelYearDTO dto = new ModelYearDTO();
+        dto.setId(y.getId());
+        dto.setYearNumber(y.getYearNumber());
+        
+        if (y.getCarModel() != null) {
+            dto.setModelId(y.getCarModel().getId());
+            // SỬA: Thay y.getCarModel().getName() thành y.getCarModel().getModelName()
+            dto.setModelName(y.getCarModel().getModelName());
+        }
+        return dto;
+    }).collect(Collectors.toList());
+}
 }

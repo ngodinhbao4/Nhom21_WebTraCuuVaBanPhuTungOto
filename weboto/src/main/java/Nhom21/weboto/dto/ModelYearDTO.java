@@ -11,4 +11,5 @@ public class ModelYearDTO {
     private Integer id;
     private Integer yearNumber;
     private Integer modelId;
+    private String modelName; // THÊM DÒNG NÀY ĐỂ HẾT LỖI
 }

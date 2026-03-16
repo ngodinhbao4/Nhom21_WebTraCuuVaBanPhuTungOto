@@ -15,10 +15,11 @@ public class PartController {
     private PartService partService;
 
     // API: GET /api/v1/parts/search?modelYearId=10&keyword=má phanh
-    @GetMapping("/search")
-    public ResponseEntity<List<PartDTO>> searchParts(
-            @RequestParam(required = false) Integer modelYearId,
-            @RequestParam(required = false) String keyword) {
-        return ResponseEntity.ok(partService.searchParts(modelYearId, keyword));
-    }
+@GetMapping("/search")
+public ResponseEntity<List<PartDTO>> searchParts(
+        @RequestParam(required = false) Integer modelYearId,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(required = false) Integer categoryId) { // Nhận thêm categoryId
+    return ResponseEntity.ok(partService.searchParts(modelYearId, keyword, categoryId));
+}
 }
