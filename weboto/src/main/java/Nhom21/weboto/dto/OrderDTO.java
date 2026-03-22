@@ -11,9 +11,11 @@ import java.util.List;
 @NoArgsConstructor
 public class OrderDTO {
     private Integer id;
+    private String username;       // Tên user đặt hàng (cho Admin)
     private BigDecimal totalPrice;
     private OrderStatus status;
     private String shippingAddress;
+    private String paymentMethod;
     private LocalDateTime createdAt;
     private List<OrderItemDTO> items;
-}
+}

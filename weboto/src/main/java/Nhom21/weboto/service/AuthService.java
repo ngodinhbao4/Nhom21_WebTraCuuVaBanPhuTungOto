@@ -35,11 +35,20 @@ public class AuthService {
 
     @Transactional
     public void register(String username, String rawPassword, String email) {
+        if (username == null || username.trim().isEmpty()) {
+            throw new RuntimeException("Tên đăng nhập không được để trống!");
+        }
         if (userRepository.existsByUsername(username)) {
             throw new RuntimeException("Tên đăng nhập đã tồn tại!");
         }
         if (userRepository.existsByEmail(email)) {
             throw new RuntimeException("Email đã được sử dụng!");
+        }
+        
+        // Mật khẩu chứa : chữ in hoa, chữ thường, kí tự đặc biệt và số, ít nhất 8 kí tự
+        String passwordPattern = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!_]).{8,}$";
+        if (rawPassword == null || !rawPassword.matches(passwordPattern)) {
+            throw new RuntimeException("Mật khẩu yếu: Cần có ít nhất 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt.");
         }
 
         User user = new User();
@@ -83,7 +92,7 @@ public class AuthService {
 
     public String authenticate(String username, String password) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("Sai tên đăng nhập hoặc mật khẩu"));
+                .orElseThrow(() -> new RuntimeException("Tài khoản không tồn tại"));
 
         if (!user.getIsActive()) {
             throw new RuntimeException("Tài khoản chưa được kích hoạt qua OTP hoặc đã bị vô hiệu hóa.");
@@ -94,5 +103,70 @@ public class AuthService {
         } else {
             throw new RuntimeException("Sai tên đăng nhập hoặc mật khẩu");
         }
+    }
+
+    // Gửi OTP xác thực khi muốn đổi email hoặc mật khẩu
+    @Transactional
+    public void sendOtpForProfileChange(String username) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản"));
+        
+        // Xóa OTP cũ nếu có
+        otpRepository.deleteByUser(user);
+        
+        String otpCode = String.format("%06d", new Random().nextInt(999999));
+        OtpVerification otp = new OtpVerification();
+        otp.setOtpCode(otpCode);
+        otp.setUser(user);
+        otp.setExpiredAt(LocalDateTime.now().plusMinutes(5));
+        otpRepository.save(otp);
+        
+        emailService.sendOtpEmail(user.getEmail(), otpCode);
+    }
+
+    // Xác thực OTP và đổi email
+    @Transactional
+    public void verifyOtpAndChangeEmail(String username, String code, String newEmail) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản"));
+        
+        if (userRepository.existsByEmail(newEmail)) {
+            throw new RuntimeException("Email này đã được sử dụng bởi tài khoản khác!");
+        }
+        
+        OtpVerification otp = otpRepository.findByOtpCodeAndUser(code, user)
+                .orElseThrow(() -> new RuntimeException("Mã OTP không chính xác"));
+        
+        if (otp.getExpiredAt().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Mã OTP đã hết hạn.");
+        }
+        
+        user.setEmail(newEmail);
+        userRepository.save(user);
+        otpRepository.delete(otp);
+    }
+
+    // Xác thực OTP và đổi mật khẩu mới (không cần mật khẩu cũ)
+    @Transactional
+    public void verifyOtpAndChangePassword(String username, String code, String newPassword) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("Không tìm thấy tài khoản"));
+        
+        OtpVerification otp = otpRepository.findByOtpCodeAndUser(code, user)
+                .orElseThrow(() -> new RuntimeException("Mã OTP không chính xác"));
+        
+        if (otp.getExpiredAt().isBefore(LocalDateTime.now())) {
+            throw new RuntimeException("Mã OTP đã hết hạn.");
+        }
+        
+        // Kiểm tra độ mạnh mật khẩu mới
+        String passwordPattern = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z])(?=.*[@#$%^&+=!_]).{8,}$";
+        if (!newPassword.matches(passwordPattern)) {
+            throw new RuntimeException("Mật khẩu yếu: Cần ít nhất 8 ký tự gồm chữ hoa, chữ thường, số và ký tự đặc biệt.");
+        }
+        
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+        otpRepository.delete(otp);
     }
 }

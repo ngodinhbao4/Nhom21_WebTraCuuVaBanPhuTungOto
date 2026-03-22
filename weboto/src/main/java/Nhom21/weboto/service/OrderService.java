@@ -86,12 +86,23 @@ public OrderDTO getOrderById(Integer id) {
                 .map(this::mapToDto).collect(Collectors.toList());
     }
 
+    // Admin: Lấy tất cả đơn hàng
+    public List<OrderDTO> getAllOrders() {
+        return orderRepository.findAll().stream()
+                .map(this::mapToDto).collect(Collectors.toList());
+    }
+
 private OrderDTO mapToDto(Order order) {
     OrderDTO dto = new OrderDTO();
     dto.setId(order.getId());
+    // Điền tên user đặt hàng vào DTO (cho Admin)
+    if (order.getUser() != null) {
+        dto.setUsername(order.getUser().getUsername());
+    }
     dto.setTotalPrice(order.getTotalPrice());
     dto.setStatus(order.getStatus());
     dto.setShippingAddress(order.getShippingAddress());
+    dto.setPaymentMethod(order.getPaymentMethod());
     dto.setCreatedAt(order.getCreatedAt());
 
     // KHẮC PHỤC LỖI "items": null TẠI ĐÂY
