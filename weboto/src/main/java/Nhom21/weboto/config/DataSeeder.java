@@ -12,7 +12,6 @@ import org.springframework.stereotype.Component;
 import java.util.Collections;
 import java.util.HashSet;
 
-
 @Component
 public class DataSeeder implements CommandLineRunner {
 
@@ -38,7 +37,7 @@ public class DataSeeder implements CommandLineRunner {
         // 2. Tạo tài khoản Admin mặc định nếu chưa có
         if (userRepository.findByUsername("admin").isEmpty()) {
             User admin = new User();
-            admin.setUsername("admin");
+            admin.setUsername(" ");
             admin.setEmail("admin@weboto.com");
             admin.setPassword(passwordEncoder.encode("Admin123@")); // Mật khẩu mặc định
             admin.setIsActive(true);
